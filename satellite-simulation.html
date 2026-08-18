@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>סימולציית תותח לווייני</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --planet: #2563eb;
+      --planet-glow: rgba(37, 99, 235, 0.25);
+      --path: #f8fafc;
+      --projectile: #f97316;
+      --cannon: #cbd5e1;
+      --grid: rgba(148, 163, 184, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 50%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .wrap {
+      width: min(1120px, 100%);
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+    }
+
+    .panel,
+    .canvas-card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(8px);
+    }
+
+    .panel {
+      padding: 20px;
+    }
+
+    .canvas-card {
+      padding: 14px;
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 1.5rem;
+    }
+
+    p {
+      line-height: 1.5;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+
+    .control-group {
+      background: var(--panel-2);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 14px 0;
+    }
+
+    .label-row,
+    .value-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .label-row {
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 10px 0 6px;
+      accent-color: var(--accent);
+      direction: ltr;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .stat {
+      background: var(--panel-2);
+      border-radius: 14px;
+      padding: 12px;
+      min-height: 78px;
+    }
+
+    .stat .name {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+    }
+
+    .stat .value {
+      font-size: 1.08rem;
+      font-weight: bold;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      margin-top: 8px;
+    }
+
+    .fall { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .circle { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .ellipse { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .escape { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+
+    .legend {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .legend div { margin-bottom: 8px; }
+    .legend strong { color: var(--text); }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 16px;
+      background: radial-gradient(circle at 50% 35%, #0b1220 0%, #050814 75%);
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 920px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="panel">
+      <h1>סימולציית תותח לווייני</h1>
+      <p>
+        הזיזו את הסליידר כדי לבחור את מהירות השיגור. המסלול מחושב עבור ירי משיק לכוכב הלכת.
+      </p>
+
+      <div class="control-group">
+        <div class="label-row">
+          <span>מהירות שיגור</span>
+          <span id="speedLabel">0.00</span>
+        </div>
+        <input id="speedSlider" type="range" min="0" max="100" value="42" />
+        <div class="value-row">          
+          <small id="maxSpeedLabel"></small>
+          <small>0</small>
+        </div>
+      </div>
+
+      <div id="stateBadge" class="badge"></div>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="name">מהירות קריטית א'</div>
+          <div class="value" id="vCircular"></div>
+        </div>
+        <div class="stat">
+          <div class="name">מהירות קריטית ב'</div>
+          <div class="value" id="vEscape"></div>
+        </div>
+        <div class="stat">
+          <div class="name">סוג מסלול</div>
+          <div class="value" id="orbitType"></div>
+        </div>        
+      </div>
+
+      <div class="legend">
+        <div><strong>פחות ממהירות קריטית א':</strong> הגוף יפול ויפגע בכוכב הלכת.</div>
+        <div><strong>במהירות קריטית א':</strong> מתקבל מסלול מעגלי.</div>
+        <div><strong>בין א' לב':</strong> מתקבל מסלול אליפטי קשור.</div>
+        <div><strong>במהירות קריטית ב' ומעלה:</strong> מתקבלת בריחה, פרבולית בדיוק בקריטית, והיפרבולית מעליה.</div>
+      </div>
+
+      <div class="footer-note">
+        הערה פיזיקלית: כאן מניחים שיגור ללא חיכוך אוויר.
+      </div>
+    </aside>
+
+    <section class="canvas-card">
+      <canvas id="canvas" width="760" height="760"></canvas>
+    </section>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const speedSlider = document.getElementById('speedSlider');
+    const speedLabel = document.getElementById('speedLabel');
+    const maxSpeedLabel = document.getElementById('maxSpeedLabel');
+    const vCircularEl = document.getElementById('vCircular');
+    const vEscapeEl = document.getElementById('vEscape');
+    const orbitTypeEl = document.getElementById('orbitType');
+    const stateBadge = document.getElementById('stateBadge');
+    const animStateEl = document.getElementById('animState');
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+
+    const planetRadius = 110;
+    const launchHeight = 34;
+    const launchRadius = planetRadius + launchHeight;
+
+    const mu = 65000;
+    const vCircular = Math.sqrt(mu / launchRadius);
+    const vEscape = Math.sqrt(2 * mu / launchRadius);
+    const vImpactLimit = Math.sqrt(mu * (2 / launchRadius - 2 / (launchRadius + planetRadius)));
+    const maxSpeed = vEscape * 1.35;
+
+    let predictedPath = [];
+    let animationPath = [];
+    let animIndex = 0;
+    let lastTime = 0;
+    let currentState = '';
+    let currentSpeed = 0;
+
+    function fmt(num) {
+      return num.toFixed(2);
+    }
+
+    function rk4(state, dt) {
+      function deriv(s) {
+        const r = Math.hypot(s.x, s.y);
+        const factor = -mu / Math.pow(r, 3);
+        return {
+          x: s.vx,
+          y: s.vy,
+          vx: factor * s.x,
+          vy: factor * s.y
+        };
+      }
+
+      const k1 = deriv(state);
+      const k2 = deriv({
+        x: state.x + k1.x * dt / 2,
+        y: state.y + k1.y * dt / 2,
+        vx: state.vx + k1.vx * dt / 2,
+        vy: state.vy + k1.vy * dt / 2
+      });
+      const k3 = deriv({
+        x: state.x + k2.x * dt / 2,
+        y: state.y + k2.y * dt / 2,
+        vx: state.vx + k2.vx * dt / 2,
+        vy: state.vy + k2.vy * dt / 2
+      });
+      const k4 = deriv({
+        x: state.x + k3.x * dt,
+        y: state.y + k3.y * dt,
+        vx: state.vx + k3.vx * dt,
+        vy: state.vy + k3.vy * dt
+      });
+
+      return {
+        x: state.x + dt * (k1.x + 2 * k2.x + 2 * k3.x + k4.x) / 6,
+        y: state.y + dt * (k1.y + 2 * k2.y + 2 * k3.y + k4.y) / 6,
+        vx: state.vx + dt * (k1.vx + 2 * k2.vx + 2 * k3.vx + k4.vx) / 6,
+        vy: state.vy + dt * (k1.vy + 2 * k2.vy + 2 * k3.vy + k4.vy) / 6
+      };
+    }
+
+    function classifyOrbit(speed) {
+  const eps = 0.08;
+
+  if (speed < vImpactLimit - eps) {
+    return { type: 'נפילה אל הכוכב', badge: 'fall', text: 'פחות מקריטית א\'' };
+  }
+
+  if (Math.abs(speed - vImpactLimit) <= eps) {
+    return { type: 'גבול פגיעה', badge: 'ellipse', text: 'בקריטית א\'' };
+  }
+
+  if (speed < vEscape - eps) {
+    return { type: 'מסלול אליפטי', badge: 'ellipse', text: 'בין קריטית א\' לקריטית ב\'' };
+  }
+
+  if (Math.abs(speed - vEscape) <= eps) {
+    return { type: 'מסלול פרבולי', badge: 'escape', text: 'בקריטית ב\'' };
+  }
+
+  return { type: 'מסלול בריחה', badge: 'escape', text: 'מעל קריטית ב\'' };
+}
+
+    function computePath(speed) {
+      const state0 = { x: 0, y: -launchRadius, vx: speed, vy: 0 };
+      let state = { ...state0 };
+      const points = [{ x: state.x, y: state.y }];
+
+      const dt = 0.02;
+      const maxSteps = 120000;
+      const r0 = launchRadius;
+
+      const specificEnergy = (speed * speed) / 2 - mu / launchRadius;
+      const isBound = specificEnergy < 0;
+
+      let maxTime;
+
+      if (isBound) {
+          const a = -mu / (2 * specificEnergy);
+          const period = 2 * Math.PI * Math.sqrt((a * a * a) / mu);
+          maxTime = period * 3;
+      } else {
+          maxTime = 220;
+      }
+
+      let t = 0;
+      let hitPlanet = false;
+
+      for (let i = 0; i < maxSteps; i++) {
+          state = rk4(state, dt);
+          t += dt;
+          points.push({ x: state.x, y: state.y });
+
+          const r = Math.hypot(state.x, state.y);
+
+          if (r <= planetRadius) {
+              hitPlanet = true;
+              break;
+          }
+
+          if (!isBound && r > launchRadius * 4.5) {
+              break;
+          }
+
+          if (t >= maxTime) {
+              break;
+          }
+      }
+
+      return { points, hitPlanet };
+    }
+
+    function toCanvas(p) {
+      return { x: cx + p.x, y: cy + p.y };
+    }
+
+    function updateSimulation() {
+      currentSpeed = (Number(speedSlider.value) / 100) * maxSpeed;
+      speedLabel.textContent = fmt(currentSpeed) + "מטר/שנייה";
+
+      const classification = classifyOrbit(currentSpeed);
+      currentState = classification.type;
+      orbitTypeEl.textContent = classification.type;
+      stateBadge.textContent = classification.text;
+      stateBadge.className = `badge ${classification.badge}`;
+
+      const result = computePath(currentSpeed);
+      predictedPath = result.points;
+      animationPath = result.points;
+      animIndex = 0;
+    }
+
+    function drawGrid() {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+      ctx.lineWidth = 1;
+      for (let i = 60; i < W; i += 60) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, H);
+        ctx.stroke();
+      }
+      for (let j = 60; j < H; j += 60) {
+        ctx.beginPath();
+        ctx.moveTo(0, j);
+        ctx.lineTo(W, j);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawPlanet() {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, planetRadius + 14, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.2)';
+      ctx.fill();
+
+      const grad = ctx.createRadialGradient(cx - 34, cy - 38, 10, cx, cy, planetRadius);
+      grad.addColorStop(0, '#e879f9');
+	  grad.addColorStop(0.5, '#a855f7');
+      grad.addColorStop(1, '#4c1d95');
+      ctx.beginPath();
+      ctx.arc(cx, cy, planetRadius, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawLaunchRing() {
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, launchRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCannon() {
+      const base = toCanvas({ x: 0, y: -planetRadius });
+      const mouth = toCanvas({ x: 14, y: -launchRadius });
+      const top = toCanvas({ x: 0, y: -launchRadius });
+
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(mouth.x, mouth.y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(top.x, top.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(base.x - 10, base.y + 8);
+      ctx.lineTo(top.x, top.y + 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(base.x + 10, base.y + 8);
+      ctx.lineTo(top.x, top.y + 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPath() {
+      if (!predictedPath.length) return;
+      ctx.save();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      predictedPath.forEach((p, i) => {
+        const c = toCanvas(p);
+        if (i === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawProjectile() {
+      if (!animationPath.length) return;
+      const p = animationPath[Math.min(animIndex, animationPath.length - 1)];
+      const c = toCanvas(p);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawInfoOverlay() {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(18, 18, 220, 84);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.strokeRect(18, 18, 220, 84);
+      ctx.fillStyle = '#e5e7eb';
+      ctx.font = 'bold 18px Arial';
+      ctx.fillText('Trajectory Preview', 30, 46);
+      ctx.font = '15px Arial';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(`v = ${fmt(currentSpeed)}`, 30, 70);
+      ctx.fillText(`type: ${currentState}`, 30, 92);
+      ctx.restore();
+    }
+
+    function drawScene() {
+      ctx.clearRect(0, 0, W, H);
+      drawGrid();
+      drawLaunchRing();
+      drawPlanet();
+      drawPath();
+      drawCannon();
+      drawProjectile();
+    }
+
+    function animate(ts) {
+      if (!lastTime) lastTime = ts;
+      const delta = ts - lastTime;
+      lastTime = ts;
+
+      if (animationPath.length > 1) {
+        const speedFactor = currentSpeed / vCircular;
+        const visualSpeedFactor = Math.pow(Math.max(currentSpeed / vEscape, 0.12), 2.4) * 12;
+        const advance = Math.max(1, Math.floor((delta / 18) * visualSpeedFactor));
+        animIndex += advance;
+        if (animIndex >= animationPath.length) {
+          animIndex = 0;
+        }
+      }
+
+      drawScene();
+      requestAnimationFrame(animate);
+    }
+
+    speedSlider.addEventListener('input', updateSimulation);
+
+    maxSpeedLabel.textContent = fmt(maxSpeed);
+    vCircularEl.textContent = fmt(vImpactLimit);
+    vEscapeEl.textContent = fmt(vEscape);    
+
+    updateSimulation();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
